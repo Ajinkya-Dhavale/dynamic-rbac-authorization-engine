@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.techpulse.rbac.entity.User;
@@ -16,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 
 class JwtAuthenticationFilterTest {
 
@@ -103,5 +107,61 @@ class JwtAuthenticationFilterTest {
         assertNull(
                 SecurityContextHolder.getContext()
                         .getAuthentication());
+    }
+
+    @Test
+    void ignoresMissingOrNonBearerAuthorizationHeader() throws Exception {
+        MockHttpServletResponse response =
+                new MockHttpServletResponse();
+        FilterChain filterChain = mock(FilterChain.class);
+
+        filter.doFilter(new MockHttpServletRequest(), response, filterChain);
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Basic credentials");
+        filter.doFilter(request, response, filterChain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(userRepository, never()).findByUsername(
+                org.mockito.ArgumentMatchers.anyString());
+        verify(filterChain, org.mockito.Mockito.times(2))
+                .doFilter(org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void doesNotReplaceExistingAuthentication() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        "existing", null, AuthorityUtils.NO_AUTHORITIES));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(
+                "Authorization", "Bearer " + jwtService.generateToken("alice"));
+
+        filter.doFilter(
+                request,
+                new MockHttpServletResponse(),
+                mock(FilterChain.class));
+
+        assertEquals("existing",
+                SecurityContextHolder.getContext()
+                        .getAuthentication().getName());
+        verify(userRepository, never()).findByUsername("alice");
+    }
+
+    @Test
+    void doesNotAuthenticateWhenTokenUserIsMissing() throws Exception {
+        when(userRepository.findByUsername("alice"))
+                .thenReturn(Optional.empty());
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(
+                "Authorization", "Bearer " + jwtService.generateToken("alice"));
+
+        filter.doFilter(
+                request,
+                new MockHttpServletResponse(),
+                mock(FilterChain.class));
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 }

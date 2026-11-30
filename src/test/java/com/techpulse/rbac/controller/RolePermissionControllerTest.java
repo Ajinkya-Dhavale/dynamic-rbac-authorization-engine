@@ -2,6 +2,7 @@ package com.techpulse.rbac.controller;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +46,23 @@ class RolePermissionControllerTest {
     void rejectsInvalidIds() throws Exception {
         mockMvc.perform(post("/roles/0/permissions/2"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsInvalidPermissionId() throws Exception {
+        mockMvc.perform(post("/roles/1/permissions/0"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsNullIds() {
+        RolePermissionController controller =
+                new RolePermissionController(service);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> controller.assignPermission(null, 2L));
+        assertThrows(IllegalArgumentException.class,
+                () -> controller.assignPermission(1L, null));
     }
 
     @Test

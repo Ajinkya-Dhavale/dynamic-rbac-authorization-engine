@@ -2,6 +2,7 @@ package com.techpulse.rbac.controller;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +46,22 @@ class UserRoleControllerTest {
     void rejectsInvalidIds() throws Exception {
         mockMvc.perform(post("/users/0/roles/20"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsInvalidRoleId() throws Exception {
+        mockMvc.perform(post("/users/10/roles/0"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsNullIds() {
+        UserRoleController controller = new UserRoleController(service);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> controller.assignRole(null, 20L));
+        assertThrows(IllegalArgumentException.class,
+                () -> controller.assignRole(10L, null));
     }
 
     @Test
